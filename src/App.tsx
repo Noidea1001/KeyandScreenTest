@@ -11,6 +11,7 @@ import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { QAChecklistBar } from './components/QAChecklistBar';
 import { PassBanner } from './components/PassBanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { KeyboardTester } from './components/KeyboardTester';
 
 const MouseTester = lazy(() =>
@@ -194,6 +195,22 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [triggerInstantReset]);
 
+  // Quick tab switching via Alt+1..8
+  useEffect(() => {
+    const onTabShortcut = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        const num = Number(e.key);
+        if (num >= 1 && num <= VALID_TABS.length) {
+          e.preventDefault();
+          setActiveTab(VALID_TABS[num - 1]);
+          setPassNotification(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onTabShortcut);
+    return () => window.removeEventListener('keydown', onTabShortcut);
+  }, []);
+
   const handleUserActivity = useCallback(() => {
     if (!passNotification) {
       setRemainingSec(resetDurationSec);
@@ -302,13 +319,14 @@ export const App: React.FC = () => {
           onResetNow={triggerInstantReset}
         />
 
-        <Suspense
-          fallback={
-            <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-              Loading diagnostic module...
-            </div>
-          }
-        >
+        <ErrorBoundary key={activeTab}>
+          <Suspense
+            fallback={
+              <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
+                Loading diagnostic module...
+              </div>
+            }
+          >
           {activeTab === 'keyboard' && (
             <KeyboardTester
               isActive={activeTab === 'keyboard'}
@@ -372,6 +390,12 @@ export const App: React.FC = () => {
               metadata={batchMetadata}
               onMetadataChange={setBatchMetadata}
               onLogFail={handleLogFail}
+              onImportRecords={(importedRecords, importedMeta) => {
+                setBatchHistory(importedRecords);
+                if (importedMeta) {
+                  setBatchMetadata(importedMeta);
+                }
+              }}
               onClearHistory={() => {
                 setBatchHistory([]);
                 setPassedModules(new Set());
@@ -380,7 +404,8 @@ export const App: React.FC = () => {
               }}
             />
           )}
-        </Suspense>
+          </Suspense>
+        </ErrorBoundary>
       </main>
     </>
   );
