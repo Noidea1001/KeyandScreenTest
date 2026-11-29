@@ -53,4 +53,9 @@
 ### 3.4. Web Audio Synthesizer (`src/utils/soundEngine.ts`)
 - Generates all acoustic feedback procedurally without external MP3/WAV assets:
   - **Key Click**: Short `35 ms` exponential frequency ramp (`520 Hz -> 140 Hz` for first actuation, `380 Hz -> 140 Hz` for subsequent actuations).
-  - **Channel Isolation**: Routes oscillator output through a `StereoPannerNode` (`pan = -1` for Left, `pan = +1` for Right, `pan = 0` for Center).
+  - **Channel Isolation**: Routes oscillator output through a `StereoPannerNode` (`pan = -1` for Left, `pan = +1` for Right, `pan = 0` for Center) and supports discrete frequency/waveform generation (`playFrequencyTone`).
+
+### 3.5. Touch, System Telemetry & Code-Splitting (`TouchTester.tsx`, `SystemInfoTester.tsx`, `App.tsx`)
+- **Touch & Stylus Grid**: Tracks simultaneous `PointerEvent` contacts (`touch`, `pen`, `mouse`), pressure, and tilt across a 24-cell (`6×4`) `touch-action: none` grid.
+- **System Telemetry**: Reads `navigator.hardwareConcurrency`, `deviceMemory`, `WEBGL_debug_renderer_info`, `navigator.getBattery()`, `navigator.storage.estimate()`, `navigator.connection`, and runs a 400 ms single-thread CPU benchmark.
+- **Lazy Module Loading & Resilience**: Secondary diagnostic tabs are code-split with `React.lazy` + `Suspense` and guarded by `ErrorBoundary`, while `vite-plugin-pwa` precaches all split chunks into `dist/sw.js` for offline operation.
