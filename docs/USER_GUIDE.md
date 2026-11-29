@@ -57,7 +57,17 @@ This guide covers standard operating procedures for testing keyboards, mice, mon
 
 ---
 
-## 5. Exporting Batch Reports
+## 5. Exporting & Importing Batch Reports
 
-1. Open the **Batch Log** tab to review all devices verified during the session.
-2. Click **Export CSV Report** to download a timestamped `.csv` spreadsheet compatible with Microsoft Excel and Google Sheets.
+1. Open the **Batch Log** tab (`Alt+8`) to review session yield KPIs (**Total**, **PASS**, **FAIL**, **Pass Rate %**) and all logged units.
+2. Optionally enter **Technician Name** and **Asset Tag / Serial #**, or filter/search entries by keyword and status.
+3. Click **Export CSV Report**, **Export JSON Report**, **Import JSON** (to restore a saved report), **Copy Ticket Summary**, or **Print / PDF Certificate**.
+
+---
+
+## 6. Quick Navigation & New Modules
+
+- **Tab Shortcuts**: Use `Alt+1` through `Alt+8` to jump between modules without leaving the keyboard.
+- **QA Checklist Bar**: Track completion across all 7 hardware modules, jump to the **Next Untested** module in 1 click, or click **Report `<Module>` FAIL** to log a defect immediately.
+- **Touch & Stylus (`Alt+6`)**: Swipe across all 24 grid cells to verify digitizer coverage, multi-touch count, and pen pressure/tilt.
+- **System & Battery (`Alt+7`)**: Inspect CPU cores, WebGL GPU, display DPR/gamut, battery health, storage quota, and run a quick CPU benchmark.
