@@ -3,7 +3,8 @@ import {
   exportBatchHistoryCSV,
   buildBatchHistoryJSON,
   exportBatchHistoryJSON,
-  buildBatchTicketSummary
+  buildBatchTicketSummary,
+  parseBatchHistoryJSON
 } from '../csvExport';
 import { BatchRecord } from '../../types/hardware';
 
@@ -64,5 +65,17 @@ describe('report exports', () => {
     expect(summary).toContain('Technician: Alex');
     expect(summary).toContain('Results: 1 PASS, 0 FAIL (1 total)');
     expect(summary).toContain('[PASS] #1 Keyboard');
+  });
+
+  it('parses exported JSON reports and rejects invalid payloads', () => {
+    const raw = buildBatchHistoryJSON(SAMPLE_RECORDS, {
+      technician: 'Alex',
+      assetTag: 'SN-555'
+    });
+    const parsed = parseBatchHistoryJSON(raw);
+    expect(parsed.records).toEqual(SAMPLE_RECORDS);
+    expect(parsed.metadata).toEqual({ technician: 'Alex', assetTag: 'SN-555' });
+
+    expect(() => parseBatchHistoryJSON('{"bad":true}')).toThrow();
   });
 });
