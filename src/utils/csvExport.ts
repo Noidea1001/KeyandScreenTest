@@ -95,3 +95,46 @@ export function buildBatchTicketSummary(
   });
   return lines.join('\n');
 }
+
+export function parseBatchHistoryJSON(raw: string): {
+  records: BatchRecord[];
+  metadata?: BatchMetadata;
+} {
+  const parsed = JSON.parse(raw) as {
+    records?: unknown;
+    technician?: unknown;
+    assetTag?: unknown;
+  };
+  if (!parsed || !Array.isArray(parsed.records)) {
+    throw new Error('Invalid diagnostic report JSON: missing records array.');
+  }
+
+  const validRecords: BatchRecord[] = parsed.records
+    .filter(
+      (item): item is BatchRecord =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as BatchRecord).module === 'string' &&
+        typeof (item as BatchRecord).details === 'string' &&
+        ((item as BatchRecord).status === 'PASS' ||
+          (item as BatchRecord).status === 'FAIL') &&
+        typeof (item as BatchRecord).timestamp === 'string'
+    )
+    .map((item, idx) => ({
+      id: typeof item.id === 'number' ? item.id : idx + 1,
+      module: item.module,
+      details: item.details,
+      status: item.status,
+      timestamp: item.timestamp
+    }));
+
+  const metadata: BatchMetadata | undefined =
+    typeof parsed.technician === 'string' || typeof parsed.assetTag === 'string'
+      ? {
+          technician: typeof parsed.technician === 'string' ? parsed.technician : '',
+          assetTag: typeof parsed.assetTag === 'string' ? parsed.assetTag : ''
+        }
+      : undefined;
+
+  return { records: validRecords, metadata };
+}
