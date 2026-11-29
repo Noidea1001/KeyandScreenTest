@@ -41,7 +41,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
   return (
     <nav className="nav-tabs" role="tablist" aria-label="Diagnostic Modules">
-      {navItems.map((item) => {
+      {navItems.map((item, idx) => {
         const isPassed = passedModules.has(item.id);
         const isActive = activeTab === item.id;
         return (
@@ -49,6 +49,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             key={item.id}
             role="tab"
             aria-selected={isActive}
+            title={`${item.label} (Alt+${idx + 1})`}
             className={`tab-btn ${isActive ? 'active' : ''} ${isPassed ? 'passed' : ''}`}
             onClick={() => onSelectTab(item.id)}
           >
