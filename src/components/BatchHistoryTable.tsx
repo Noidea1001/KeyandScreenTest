@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Download,
   FileJson,
+  Upload,
   Printer,
   Trash2,
   CheckCircle2,
@@ -13,7 +14,8 @@ import { BatchMetadata, BatchRecord } from '../types/hardware';
 import {
   exportBatchHistoryCSV,
   exportBatchHistoryJSON,
-  buildBatchTicketSummary
+  buildBatchTicketSummary,
+  parseBatchHistoryJSON
 } from '../utils/csvExport';
 
 interface BatchHistoryTableProps {
@@ -21,6 +23,7 @@ interface BatchHistoryTableProps {
   metadata?: BatchMetadata;
   onMetadataChange?: (next: BatchMetadata) => void;
   onLogFail?: (moduleName: string, details: string) => void;
+  onImportRecords?: (records: BatchRecord[], metadata?: BatchMetadata) => void;
   onClearHistory: () => void;
 }
 
@@ -29,6 +32,7 @@ export const BatchHistoryTable: React.FC<BatchHistoryTableProps> = ({
   metadata = { technician: '', assetTag: '' },
   onMetadataChange,
   onLogFail,
+  onImportRecords,
   onClearHistory
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +40,25 @@ export const BatchHistoryTable: React.FC<BatchHistoryTableProps> = ({
   const [failModule, setFailModule] = useState('Keyboard');
   const [failDetails, setFailDetails] = useState('');
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onImportRecords) return;
+    try {
+      const text = await file.text();
+      const parsed = parseBatchHistoryJSON(text);
+      onImportRecords(parsed.records, parsed.metadata);
+      setImportError(null);
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : 'Failed to parse JSON report.'
+      );
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const passCount = useMemo(
     () => records.filter((r) => r.status === 'PASS').length,
@@ -112,6 +135,24 @@ export const BatchHistoryTable: React.FC<BatchHistoryTableProps> = ({
               <FileJson size={15} />
               <span>Export JSON Report</span>
             </button>
+            {onImportRecords && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => void handleImportFile(e)}
+                />
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={15} />
+                  <span>Import JSON</span>
+                </button>
+              </>
+            )}
             <button
               className="btn btn-secondary"
               onClick={() => void handleCopySummary()}
@@ -138,6 +179,12 @@ export const BatchHistoryTable: React.FC<BatchHistoryTableProps> = ({
             </button>
           </div>
         </div>
+
+        {importError && (
+          <div className="batch-meta-bar" style={{ color: '#ef4444' }}>
+            {importError}
+          </div>
+        )}
 
         <div className="batch-kpi-strip">
           <div className="batch-kpi-item">
