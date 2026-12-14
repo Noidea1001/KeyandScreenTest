@@ -8,7 +8,9 @@ import {
   RotateCcw,
   FastForward,
   Maximize2,
-  Sliders
+  Sliders,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import {
   MAIN_ALPHANUMERIC_ROWS,
@@ -79,6 +81,7 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
   const [lastHoldMs, setLastHoldMs] = useState<number | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [copiedLog, setCopiedLog] = useState<boolean>(false);
+  const [isKeyLockActive, setIsKeyLockActive] = useState<boolean>(false);
 
   const lastPressTimeRef = React.useRef<Record<string, number>>({});
   const keyDownTimeRef = React.useRef<Record<string, number>>({});
@@ -110,6 +113,53 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
   useEffect(() => {
     resetKeyboardState();
   }, [resetSignal, resetKeyboardState]);
+
+  const toggleKeyLock = async () => {
+    const navKb = (
+      navigator as Navigator & {
+        keyboard?: {
+          lock?: (keyCodes?: string[]) => Promise<void>;
+          unlock?: () => void;
+        };
+      }
+    ).keyboard;
+
+    if (!isKeyLockActive) {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (navKb?.lock) {
+          await navKb.lock();
+        }
+        setIsKeyLockActive(true);
+      } catch {
+        setIsKeyLockActive(true);
+      }
+    } else {
+      navKb?.unlock?.();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen().catch(() => {});
+      }
+      setIsKeyLockActive(false);
+    }
+  };
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement && isKeyLockActive) {
+        const navKb = (
+          navigator as Navigator & {
+            keyboard?: { unlock?: () => void };
+          }
+        ).keyboard;
+        navKb?.unlock?.();
+        setIsKeyLockActive(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [isKeyLockActive]);
 
   const clearChatterOnly = () => {
     setChatterCodes(new Set());
@@ -244,10 +294,15 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
     if (!isActive) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.code === 'KeyR' || e.code === 'F5')) {
+      if (
+        !isKeyLockActive &&
+        (e.ctrlKey || e.metaKey) &&
+        (e.code === 'KeyR' || e.code === 'F5')
+      ) {
         return;
       }
       e.preventDefault();
+      e.stopPropagation();
       const matchedCodes = resolveMatchedKeyCodes(e);
       const displayLabel = e.key === ' ' ? 'SPACE' : e.key.toUpperCase();
       handleKeyPressBatch(matchedCodes, displayLabel, e.repeat);
@@ -255,6 +310,7 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
 
     const onKeyUp = (e: KeyboardEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       const matchedCodes = resolveMatchedKeyCodes(e);
       handleKeyReleaseBatch(matchedCodes);
       if (e.code === 'PrintScreen' || e.key === 'PrintScreen') {
@@ -263,13 +319,13 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
     };
-  }, [isActive, handleKeyPressBatch, handleKeyReleaseBatch]);
+  }, [isActive, isKeyLockActive, handleKeyPressBatch, handleKeyReleaseBatch]);
 
   const activeTestedCount = useMemo(() => {
     let count = 0;
@@ -504,6 +560,15 @@ export const KeyboardTester: React.FC<KeyboardTesterProps> = ({
             <option value="ansi">ANSI (104)</option>
             <option value="iso">ISO (105 EU)</option>
           </select>
+
+          <button
+            className={`btn ${isKeyLockActive ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => void toggleKeyLock()}
+            title="Enter Fullscreen + Keyboard Lock (blocks Escape, Win/Meta, Alt+Tab, Ctrl+W, F11 in Chrome/Edge; OS PrintScreen capture must be disabled in Windows Accessibility settings)"
+          >
+            {isKeyLockActive ? <Unlock size={14} /> : <Lock size={14} />}
+            <span>{isKeyLockActive ? 'Unlock Keys' : 'Strict Key Lock'}</span>
+          </button>
 
           <button className="btn" onClick={resetKeyboardState}>
             <RotateCcw size={14} />
